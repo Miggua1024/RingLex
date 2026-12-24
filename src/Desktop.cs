@@ -18,6 +18,7 @@ namespace Ring {
   [DllImport("user32.dll")]static extern IntPtr MonitorFromPoint(Point p,uint flags);
   [DllImport("shcore.dll")]static extern int GetDpiForMonitor(IntPtr mon,int mode,out uint x,out uint y);
   [DllImport("dwmapi.dll")]public static extern int DwmFlush();
+  [DllImport("uxtheme.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]public static extern int SetWindowTheme(IntPtr window,string theme,string classes);
   internal static float ScaleAt(Point pt){
     uint x,y;
     return GetDpiForMonitor(MonitorFromPoint(pt,2),0,out x,out y)==0&&x>0?x/96f:1f;
@@ -157,7 +158,7 @@ namespace Ring {
       using(var pen=new Pen(Pal.Gold,2))g.DrawRectangle(pen,box);
       foreach(int x in new[]{box.Left,box.Right})foreach(int y in new[]{box.Top,box.Bottom})g.FillRectangle(Brushes.Wheat,x-3,y-3,6,6);
     }
-    string hint=drag?box.Width+"  ×  "+box.Height:"拖动框选翻译区域     ·     Esc 取消";
+    string hint=drag?box.Width+"  ×  "+box.Height:"框选翻译区域  ·  Esc 取消";
     using(var f=new Font("Microsoft YaHei UI",10)){
      Size s=TextRenderer.MeasureText(hint,f);int x=Math.Min(Width-s.Width-28,Math.Max(0,cur.X+12)),y=Math.Max(0,cur.Y-s.Height-34);
      var label=new Rectangle(x,y,s.Width+22,s.Height+14);

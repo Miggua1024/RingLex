@@ -41,7 +41,6 @@ namespace Ring {
         Console.WriteLine("MyMemory EN-ZH "+Providers.Translate("Science is a way of thinking.", "en", "zh-CN", cfg,token).GetAwaiter().GetResult());
         Console.WriteLine("MyMemory ZH-EN "+Providers.Translate("科学是一种思维方式。", "zh-CN", "en", cfg,token).GetAwaiter().GetResult());
         Console.WriteLine("Long text "+Providers.Translate(test.Substring(0,530), "en", "zh-CN", cfg,token).GetAwaiter().GetResult());
-        Console.WriteLine("Fetch dictionary "+Providers.Fetch("https://api.dictionaryapi.dev/api/v2/entries/en/hypothesis",cfg,token,100000).GetAwaiter().GetResult().Length);
     }
  }
 }

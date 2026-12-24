@@ -19,13 +19,12 @@ namespace Ring {
    if(!ok)Environment.ExitCode=1;
   }
   internal void RunSelectionCases(){
-   opt.Active="Offline";opt.AutoRead=false;opt.UseAudio=false;
+   opt.Active="Offline";opt.AutoRead=false;
    EnsureUI();Opacity=0;Location=new Point(-30000,-30000);
    Shown+=async delegate {
     try{
      Query("hypothesis");EditOriginal();
-     var overlap=Rectangle.Intersect(heading.Bounds,playUK.Bounds);
-     CheckCase(overlap.IsEmpty,"heading and UK button; overlap "+overlap);
+     CheckCase(heading.Bottom<=content.Top&&!sensePanel.Visible&&playUS.Visible,"offline word layout");
      var house=bottom.Controls.OfType<Leaf>().Single(b=>b.AccessibleName=="返回主页");
      CheckCase(house.Visible,"home button");
      house.PerformClick();
@@ -40,7 +39,7 @@ namespace Ring {
       sample.Controls.Add(other);sample.Controls.Add(edit);sample.Show();edit.Focus();
       Selection.TestSource=sample.Handle;Selection.TestEdit=edit.Handle;
       using(var cold=new Reader()){
-       cold.Opacity=0;cold.opt.Active="Offline";cold.opt.UseAudio=false;
+       cold.Opacity=0;cold.opt.Active="Offline";
        var hwnd=cold.Handle;
        Native.SetDrag(true,cold.QueueSelection);
        edit.Select(0,0);Native.ReplayDrag();await Task.Delay(40);

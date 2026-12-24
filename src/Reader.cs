@@ -9,22 +9,32 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 namespace Ring {
  internal partial class Reader:Form {
-  Preferences opt=Store.Load<Preferences>("settings.dat");
+  Preferences opt=Store.Load<Preferences>("settings.dat").Normalize();
   List<Saved> saved=Store.Load<List<Saved>>("book.dat");
   readonly Voice voice=new Voice();
   CancellationTokenSource run;
   NotifyIcon tray;ContextMenuStrip menu;ToolTip tips;
   bool pinned,dialog,alive,editing,transient,exiting,compact;
   Panel body,view,home,output,editor,bottom;
-  Label direction,status,source,pronounce,heading,subtitle;
+  Label dictionaryTitle,status,usageStatus,pronounce,source,heading,subtitle;
+  TranslationMode mode=TranslationMode.Auto;
+  Leaf sourceLanguage,targetLanguage,swapLanguages;
   Leaf gear,pin,book,submit,collect,playUK,playUS,playSlow,plain,copy,clear;
   HintBox input,content;
   string word="",last="",raw="";
   string failed="";
+  const int AudioStep=Inner/2+4,AudioWidth=Inner-AudioStep;
+  Pronunciation sounds;
+  int selectedReading;
+  string[] variants;
+  string general="",originalIPA="";
   int generation=0;
-  const int W=500,Banner=158,H=406+Banner;
+  // All pages share a 3:4 window. Keep space for a scrollbar on long entries.
+  const int W=420,H=560,Banner=154,MarginX=18,Inner=W-2*MarginX,PageWidth=Inner-20;
+  const int DetailStep=PageWidth/2+4,DetailWidth=PageWidth-DetailStep;
+  const int ToolStep=33,ToolsLeft=W-5*ToolStep-43;
   public Reader(){
-   using(var g=Graphics.FromHwnd(IntPtr.Zero))Pal.Scale=Math.Min(g.DpiX/96f,Math.Min(Screen.PrimaryScreen.WorkingArea.Height/(H+28f),Screen.PrimaryScreen.WorkingArea.Width/518f));
+   using(var g=Graphics.FromHwnd(IntPtr.Zero))Pal.Scale=Math.Min(g.DpiX/96f,Math.Min(Screen.PrimaryScreen.WorkingArea.Height/(H+28f),Screen.PrimaryScreen.WorkingArea.Width/(W+18f)));
    AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Text="戒语 · RingLex";
    Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);DoubleBuffered=true;KeyPreview=true;BackColor=Pal.Base;
    ClientSize=new Size(Pal.D(W),Pal.D(H));Font=Pal.F(13);
@@ -35,12 +45,12 @@ namespace Ring {
    if(body!=null)return;
    tips=new ToolTip{InitialDelay=400,ReshowDelay=200};
    top=new Head{Scene=Scene};Pal.Place(this,top,0,0,W,Banner);
-   scenery=IconButton(top,"\uE91B","切换风景 · 幽谷 / 魔多 / 书房",301,CycleScene);
-   fold=IconButton(top,"\uECCA","收起为悬浮魔戒",429,()=>FloatMode(true));
-   pin=IconButton(top,"\uE718","固定窗口",333,()=>{pinned=!pinned;TopMost=pinned;pin.Picked=pinned;pin.Invalidate();});
-   book=IconButton(top,"\uE8F1","生词本",365,()=>{if(view==null)ShowBook();else Back();});
-   gear=IconButton(top,"\uE713","设置与翻译源",397,()=>{if(view==null)Settings();else Back();});
-   IconButton(top,"\uE711","收起到托盘",461,()=>{if(view!=null)Back();else FloatMode(false);});
+   scenery=IconButton(top,"\uE91B","切换背景",ToolsLeft,CycleScene);
+   fold=IconButton(top,"\uECCA","收起至悬浮图标",ToolsLeft+4*ToolStep,()=>FloatMode(true));
+   pin=IconButton(top,"\uE718","窗口置顶",ToolsLeft+ToolStep,()=>{pinned=!pinned;TopMost=pinned;pin.Picked=pinned;pin.Invalidate();});
+   book=IconButton(top,"\uE8F1","生词本",ToolsLeft+2*ToolStep,()=>{if(view==null)ShowBook();else Back();});
+   gear=IconButton(top,"\uE713","偏好设置",ToolsLeft+3*ToolStep,()=>{if(view==null)Settings();else Back();});
+   IconButton(top,"\uE711","最小化至系统托盘",ToolsLeft+5*ToolStep,()=>{if(view!=null)Back();else FloatMode(false);});
    body=Pal.Panel(this,0,Banner,W,H-Banner,Pal.Base);
    BuildUI();
   }
@@ -50,11 +60,11 @@ namespace Ring {
   internal void Start(bool background){
    menu=new ContextMenuStrip{Renderer=new DarkRenderer(),ShowImageMargin=false,Font=Pal.F(13)};
    menu.Items.Add("打开戒语",null,(s,e)=>Manual());
-   menu.Items.Add("框选截图",null,(s,e)=>TakeShot());
+   menu.Items.Add("截图翻译",null,(s,e)=>TakeShot());
    menu.Items.Add("生词本",null,(s,e)=>{Manual();ShowBook();});
-   menu.Items.Add("设置",null,(s,e)=>{Manual();Settings();});
-   floating=menu.Items.Add("显示悬浮魔戒",null,(s,e)=>FloatMode(ring==null||!ring.Visible));
-   menu.Opening+=(s,e)=>{floating.Text=ring!=null&&ring.Visible?"隐藏悬浮魔戒":"显示悬浮魔戒";floating.Enabled=view==null&&!dialog;};
+   menu.Items.Add("偏好设置",null,(s,e)=>{Manual();Settings();});
+   floating=menu.Items.Add("显示悬浮图标",null,(s,e)=>FloatMode(ring==null||!ring.Visible));
+   menu.Opening+=(s,e)=>{floating.Text=ring!=null&&ring.Visible?"隐藏悬浮图标":"显示悬浮图标";floating.Enabled=view==null&&!dialog;};
    menu.Items.Add("退出戒语",null,(s,e)=>ExitApp());
    tray=new NotifyIcon{Icon=Icon,Text="戒语 · RingLex",ContextMenuStrip=menu,Visible=true};
    tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)Manual();};
@@ -76,7 +86,7 @@ namespace Ring {
    var taken=new List<string>();
    for(int i=0;i<3;i++)if(!Native.Add(Handle,i,opt.Keys[i]))taken.Add(opt.Keys[i]);
    if(!Native.SetDrag(opt.Gesture,QueueSelection))taken.Add("Alt 划词");
-   failed=taken.Count==0?"":"不可用 · "+String.Join("、",taken)+"，请在设置中更换";
+   failed=taken.Count==0?"":"快捷键不可用 · "+String.Join("、",taken);
    if(body!=null){RefreshHelp();if(failed!="")Message(failed);}
   }
   protected override void WndProc(ref Message m){
@@ -105,12 +115,9 @@ namespace Ring {
      float prior=Pal.Scale;Pal.Scale=target;
      if(body!=null)ResizeChildren(this,prior);
      Font=Pal.F(13);if(menu!=null)menu.Font=Pal.F(13);
-     ClientSize=new Size(Pal.D(W),Pal.D(compact?H-125:H));
+     ClientSize=new Size(Pal.D(W),Pal.D(H));
      if(body!=null){
-      body.Height=Pal.D(H-Banner-(compact?125:0));output.Top=Pal.D(compact?36:161);
-      bottom.Top=Pal.D(compact?243:368);
-      if(word!="")LayoutResultAtScale(true);
-      else LayoutResultAtScale(false);
+      LayoutResultAtScale(word!="");
      }
     }finally{ResumeLayout();scaling=false;}
   }
@@ -152,7 +159,7 @@ namespace Ring {
    Back();
    ClearText();
    content.Clear();
-   heading.Text=pronounce.Text=subtitle.Text="";
+   heading.Text=subtitle.Text="";
   }
   void Manual(){
    if(dialog)return;
@@ -173,26 +180,32 @@ namespace Ring {
    }
    base.Dispose(disposing);
   }
+  bool translating;
+  void SetTranslating(bool busy){
+   translating=busy;
+   if(submit!=null&&!submit.IsDisposed)submit.Text=busy?"取消":"翻译";
+  }
   void Cancel(){
    ++generation;Selection.CancelPending();
    if(run!=null){run.Cancel();run.Dispose();run=null;}
-   voice.Stop();
-   if(submit!=null&&!submit.IsDisposed)submit.Text="翻 译  ↵";
+   if(translating&&word!=""&&last==""&&content!=null&&!content.IsDisposed)content.Text="暂无中文释义";
+   StopLookup();voice.Stop();
+   SetTranslating(false);
   }
   async void CaptureText(IntPtr target){
    Cancel();int id=generation;
    try{
     string text=await Selection.Read(target);
     if(id!=generation||dialog||view!=null)return;
-    if(String.IsNullOrWhiteSpace(text))throw new InvalidOperationException("未取到选区，请框选截图或手动粘贴。");
+    if(String.IsNullOrWhiteSpace(text))throw new InvalidOperationException("未读取到所选文字，请使用截图翻译或手动粘贴。");
     ShowHere(true); Query(text);
    }catch(Exception e){
     if(id!=generation||exiting||dialog||view!=null||Native.GetForegroundWindow()!=target)return;
     if(e is InvalidOperationException&&e.Message==Selection.Changed)return;
     // A failed lookup must not steal focus or erase an earlier result.
-    string reason=e is InvalidOperationException?e.Message:"读取失败，请重新划词或使用截图翻译。";
+    string reason=e is InvalidOperationException?e.Message:"无法读取所选文字，请重新选择或使用截图翻译。";
     if(Visible&&status!=null)Message(reason);
-    else if(tray!=null)tray.ShowBalloonTip(2300,"戒语 · 未能取词",reason,ToolTipIcon.Info);
+    else if(tray!=null)tray.ShowBalloonTip(2300,"戒语 · 划词失败",reason,ToolTipIcon.Info);
    }
   }
   async void TakeShot(){
@@ -209,7 +222,7 @@ namespace Ring {
       return;
      }
      using(var image=snip.Crop){
-      ShowHere(true,snip.PickPoint);ClearText();id=generation;Message("正在本机识别文字…");
+      ShowHere(true,snip.PickPoint);ClearText();id=generation;Message("正在识别文字…");
       string text=await Ocr.Read(image);
       if(id==generation&&Visible){
        if(String.IsNullOrWhiteSpace(text))Message("未识别到文字，请放大后重新框选");
@@ -217,12 +230,12 @@ namespace Ring {
       }
      }
     }
-   }catch(Exception ex){if(id==generation&&!exiting){ShowHere(false);Message(ex is InvalidOperationException?ex.Message:"没有识别到文字，请放大后重试");}}
+   }catch(Exception ex){if(id==generation&&!exiting){ShowHere(false);Message(ex is InvalidOperationException?ex.Message:"文字识别失败，请重新框选");}}
    finally {dialog=false;if(!Visible&&(fromRing||was||id!=generation))ShowRing();}
   }
   protected override void OnKeyDown(KeyEventArgs e){
    if(view==null&&!input.Focused&&e.KeyData==Keys.Space&&word!=""){
-     e.SuppressKeyPress=true;Speak("us",false);return;
+     e.SuppressKeyPress=true;Speak(lastAccent,false);return;
    }
    base.OnKeyDown(e);
   }
@@ -231,69 +244,195 @@ namespace Ring {
     if(k==Keys.Escape){if(view!=null)Back();else Dismiss();return true;}
     if(view==null){
      if(k==Keys.Enter&&input.Focused){Query(input.Text);return true;}
-     if(k==Keys.Space&&!input.Focused&&word!=""){Speak("us",false);return true;}
+     if(k==(Keys.Control|Keys.Enter)&&input.Focused){TranslateSelection();return true;}
+     if(k==Keys.Space&&!input.Focused&&word!=""){
+       if(playUK.Focused){Speak("uk",false);return true;}
+       if(readings!=null)for(int row=0;row<2;row++)for(int col=0;col<2;col++)
+         if(listen[row,col].Focused){ReadSense(row,col);return true;}
+       Speak(playUS.Focused?"us":lastAccent,false);return true;
+     }
      if(k==(Keys.Control|Keys.L)){EditOriginal();return true;}
      if(k==(Keys.Control|Keys.D)&&last!=""){ToggleSave();return true;}
     }
     return base.ProcessCmdKey(ref m,k);
   }
-  void Message(string s){status.Text=s;tips.SetToolTip(status,s);}
+  void Message(string s){
+   var line=usageStatus??status;line.Text=s;tips.SetToolTip(line,s);
+  }
   void Edit(string s){editing=true;input.Text=TextTools.Lines(s);input.SelectionStart=0;input.ScrollToCaret();editing=false;UpdateDirection();}
   void ClearText(){Cancel();Edit("");ResetView();input.Focus();}
   void ResetView(){
-   Compact(false);last=word=raw="";home.Visible=true;output.Visible=false;Message(failed==""?DefaultStatus():failed);
+   ClearEntry();last=word=raw="";Compact(false);home.Visible=true;output.Visible=false;Message(failed==""?DefaultStatus():failed);
   }
-  string DefaultStatus(){return opt.Active=="Offline"?"仅离线词典":opt.Fallback()?"优先 MyMemory，失败时转 Google  ·  截图本地识别":"段落将发往 "+Preferences.Label(opt.Active)+"  ·  截图仅本地识别";}
-  void UpdateDirection(){direction.Text=TextTools.IsEnglish(input.Text)?"英语    →    简体中文":"简体中文    →    英语";}
-  internal async void Query(string text,bool force=false){
+  string DefaultStatus(){return opt.Active=="Offline"?"仅使用本地资源":opt.Fallback()?"备用翻译源  ·  Google":"";}
+  bool ToChinese(string text){
+   return mode==TranslationMode.Auto?TextTools.IsEnglish(text):mode==TranslationMode.EnglishToChinese;
+  }
+  void SelectDirection(TranslationMode next){
+   if(mode!=next){
+    Cancel();mode=next;ResetView();UpdateDirection();directions.Invalidate();
+   }
+   input.Focus();
+  }
+  void UpdateDirection(){
+   bool en=ToChinese(input.Text);
+   string from=en?"英语":"简体中文";
+   sourceLanguage.Text=mode==TranslationMode.Auto
+     ?(input.TextLength==0?"自动识别":(en?"英语":"中文")+" (自动)"):from;
+   targetLanguage.Text=en?"简体中文":"英语";
+   sourceLanguage.AccessibleName="选择原文语言，当前"+sourceLanguage.Text;
+   targetLanguage.AccessibleName="选择译文语言，当前"+targetLanguage.Text;
+  }
+  ContextMenuStrip DirectionMenu(){
+   var list=new ContextMenuStrip{Renderer=new DarkRenderer(),ShowImageMargin=false,Font=Pal.F(13)};
+   var labels=new[]{"自动识别","英语    →    简体中文","简体中文    →    英语"};
+   for(int i=0;i<labels.Length;i++){
+    var choice=(TranslationMode)i;
+    var item=list.Items.Add((mode==choice?"  ✓    ":"        ")+labels[i],null,(s,e)=>SelectDirection(choice));
+    item.Padding=new Padding(Pal.D(4),Pal.D(6),Pal.D(12),Pal.D(6));
+    item.AccessibleName=labels[i]+(mode==choice?"，已选中":"");
+   }
+   return list;
+  }
+  void PickDirection(){
+   var choices=DirectionMenu();
+   choices.Closed+=(s,e)=>{if(IsHandleCreated)BeginInvoke((Action)(()=>choices.Dispose()));};
+   choices.Show(directions,0,directions.Height);
+  }
+  bool ContextProvider { get { return opt.Active=="DeepL"||opt.Active=="OpenAI"; } }
+  void TranslateSelection(){
+   string selected=input.SelectedText.Trim();
+   if(selected.Length==0||selected.Length>128||selected==input.Text.Trim()){
+    Message("请选择原文中的词或短语（限 128 个字符）");input.Focus();return;
+   }
+   if(ContextProvider){
+    int start=Math.Max(0,input.SelectionStart-500);
+    int end=Math.Min(input.TextLength,input.SelectionStart+input.SelectionLength+500);
+    Query(selected,force:true,context:input.Text.Substring(start,end-start));
+    return;
+   }
+   var phrase=Terms.InContext(input.Text,input.SelectionStart,input.SelectionLength);
+   var entry=Lexicon.Lookup(phrase);
+   string reverse=Terms.Reverse(selected);
+   if(entry==null&&reverse==null){Message("本地词典未收录所选内容");input.Focus();return;}
+   Cancel();ResetView();
+   if(entry!=null)Present(phrase,entry.Word,entry.Meaning,"本地词典");
+   else Present(selected,"",reverse,"本地词典");
+   Message("Ctrl + L  返回原文");
+  }
+  internal async void Query(string text,bool force=false,bool englishWord=false,string context=null){
     Cancel();int id=generation;
-    var q=TextTools.Clean(text,opt.Merge);Edit(q);ResetView();
+    var q=TextTools.Clean(text,opt.Merge);if(context==null)Edit(q);ResetView();
     if(q.Length==0){input.Focus();return;}
     submit.Focus();
     var cfg=opt.Get(opt.Active);
     run=new CancellationTokenSource();var ct=run.Token;
-    if(!force&&q.Length<=128&&TextTools.IsEnglish(q)){
-      Entry item=Lexicon.Lookup(q);
-      if(item!=null){Present(q,item.Word,item.Phonetic,item.Meaning,"本地词典");return;}
+    // Explicit dictionary actions always look up English, independent of the editor.
+    bool toChinese=englishWord||ToChinese(context??q);
+    if(!force&&!toChinese&&q.Length<=128){
+      string term=Terms.Reverse(q);
+      if(term!=null){Present(q,"",term,"本地词典");return;}
     }
-    Message("正在请求 "+Preferences.Label(opt.Active)+"…");submit.Text="取 消";
+    if(!force&&q.Length<=128&&toChinese){
+      Entry item=Lexicon.Lookup(q);
+      if(item!=null){Present(q,item.Word,item.Meaning,"本地词典");return;}
+    }
+    string termToLookUp=!force&&toChinese&&TextTools.Single(q)?q.TrimEnd('.',',','!','?',':',';'):"";
+    bool hasWord=Webster.Enabled(opt,termToLookUp);
+    if(hasWord){
+     // An unavailable translation provider must not block a dictionary lookup.
+     Present(q,termToLookUp,"","");
+     collect.Visible=copy.Visible=false;
+     content.Text="正在查询中文释义…";
+    }else Message("正在翻译…");
+    SetTranslating(true);
     try{
-     string answer=await TextTools.Translate(q,cfg,ct);
-     if(id==generation)Present(q,!force&&TextTools.Single(q)?q.TrimEnd('.',',','!','?',':',';'):"","",answer,opt.Fallback()?"免 Key 翻译":Preferences.Label(opt.Active));
+     string answer=await TextTools.Translate(q,cfg,ct,toChinese,context);
+     if(id!=generation)return;
+     if(hasWord){
+      last=general=answer;content.Text=TextTools.Lines(answer);
+      collect.Visible=copy.Visible=true;Mark();
+     }else Present(q,termToLookUp,answer,
+       context!=null?"语境翻译 · "+opt.Active:opt.Fallback()?"在线翻译":Preferences.Label(opt.Active));
     } catch(OperationCanceledException){}catch(Exception e){
      if(id==generation){
+      if(hasWord){content.Text="暂无中文释义";return;}
       home.Visible=false;output.Visible=true;LayoutResult(false);
-      heading.Text="翻译未完成";content.Text=TextTools.Lines(e is InvalidOperationException?e.Message:"连接失败，请检查当前翻译源与网络设置。");
+      heading.Text="翻译失败";content.Text=TextTools.Lines(e is InvalidOperationException?e.Message:"无法连接翻译服务，请检查网络设置。");
       copy.Visible=collect.Visible=playUS.Visible=plain.Visible=false;
-      Message("可在右上角设置中切换来源，或点翻译重试");
+      Message(opt.Active=="Offline"?"当前为离线模式":"请重试或切换翻译源");
      }
-    }finally{if(id==generation)submit.Text="翻 译  ↵";}
+    }finally{if(id==generation)SetTranslating(false);}
   }
-  void Present(string q,string lemma,string ipa,string meaning,string provider){
-   raw=q;word=lemma;last=meaning;
+  void ShowSounds(){
+   sounds=Pronunciation.For(word);
+   variants=Pronunciation.Variants(word);
+   pronounce.Text=originalIPA==""?"":"/"+originalIPA.Trim('/')+"/";
+   tips.SetToolTip(pronounce,pronounce.Text);
+   UpdateSoundButtons();
+  }
+  void UpdateSoundButtons(){
+   LayoutPhonetics();
+   BindWordAudio(playUK,"uk");BindWordAudio(playUS,"us");
+   playSlow.Enabled=playUK.Enabled||playUS.Enabled;
+   if(!playUS.Enabled)lastAccent="uk";else if(!playUK.Enabled)lastAccent="us";
+  }
+  void BindWordAudio(Leaf b,string accent){
+   string provider=voice.Source(word,sounds,accent,opt);
+   b.Enabled=provider!=""||accent=="us"&&loadingWord;
+   b.Cursor=b.Enabled?Cursors.Hand:Cursors.Default;
+   b.AccessibleName=(accent=="uk"?"英音":"美音")+" "+sounds.Ipa(accent)+" "+provider;
+   tips.SetToolTip(b,b.Enabled?b.AccessibleName:"暂无对应发音");
+  }
+  void Present(string q,string lemma,string meaning,string provider){
+   ClearEntry();
+   raw=q;word=lemma??"";last=general=meaning;lastAccent="us";
+   bool isWord=word.Length>0;
    home.Visible=false;output.Visible=true;
-   bool isWord=word.Length>0;LayoutResult(isWord);
    heading.Text=isWord?word:"译文";
-   pronounce.Text=ipa==""?"":"/"+ipa.Trim('/')+"/";
-   subtitle.Text=(isWord&&q.Trim().ToLowerInvariant()!=word.ToLowerInvariant()?"原形  ·  ":"")+(provider=="本地词典"?"离线释义":provider);
-   content.Text=TextTools.Lines(meaning);content.SelectionStart=0;content.ScrollToCaret();
-   Mark();Compact(isWord);
-   Message(isWord?"空格重播  ·  Ctrl+D 收藏  ·  Ctrl+L 输入":"双击译文中的英文单词可查词");
-   if(isWord&&opt.AutoRead)Speak("us",false);
+   tips.SetToolTip(heading,heading.Text);
+   if(isWord){
+    originalIPA=(Lexicon.Lookup(word)??new Entry()).Phonetic??"";
+    ShowSounds();
+   }
+   LayoutResult(isWord);Compact(isWord);
+   subtitle.Text=provider;
+   content.Text=TextTools.Lines(last);content.SelectionStart=0;content.ScrollToCaret();
+   Mark();
+   Message(isWord?"空格键  重播   ·   Ctrl + D  收藏":"双击英文单词查询释义");
+   if(isWord){
+    ReplayButton().Focus();
+    if(Webster.Enabled(opt,word))LoadEntry(true);
+    else if(opt.AutoRead&&playSlow.Enabled)Speak(lastAccent,false);
+   }
   }
   async void Speak(string accent,bool slow){
-    string s=word==""?raw:word;
-    if(s.Length>0)await voice.Say(s,accent,slow,opt.UseAudio&&word.Length>0,opt.Get(opt.Active),Message);
+   lastAccent=accent;
+   if(loadingWord){
+    pendingPlay=accent=="us";pendingSlow=slow;autoPlayWord=false;
+    if(pendingPlay){Message("正在查询韦氏词典…");return;}
+   }
+   await voice.Say(word==""?raw:word,accent,slow,word==""?null:sounds,opt,Message);
   }
   void Mark(){collect.Text=saved.Any(a=>a.Q==raw)?"★  已收藏":"☆  收藏";collect.Picked=collect.Text.StartsWith("★");collect.Invalidate();}
   void ToggleSave(){
    if(last=="")return;
    var prev=saved.Find(a=>a.Q==raw);bool add=prev==null;
-   if(add)saved.Insert(0,new Saved{Q=raw,Word=word,IPA=pronounce.Text,A=last});else saved.Remove(prev);
-   try{Store.Save("book.dat",saved);Message(add?"已加入本地生词本":"已移出本地生词本");}
-   catch{if(add)saved.RemoveAt(0);else saved.Insert(0,prev);Message("保存未成功，请检查目录写入权限");}
+   if(add)saved.Insert(0,new Saved{Q=raw,Word=word,A=last});else saved.Remove(prev);
+   try{Store.Save("book.dat",saved);Message(add?"已加入生词本":"已从生词本移除");}
+   catch{if(add)saved.RemoveAt(0);else saved.Insert(0,prev);Message("生词本保存失败，请检查写入权限");}
    Mark();
   }
  }
- internal class Saved {public string Q,Word,IPA,A;}
+ internal class Saved {
+  public string Q,Word,A;
+  // Older versions saved the entire bilingual card. Keep the original note intact.
+  string display;
+  public string DisplayText(){
+   if(display!=null)return display;
+   if(String.IsNullOrEmpty(Word))return A??"";
+   var local=Lexicon.Lookup(Word);
+   return display=local==null?A??"":local.Meaning;
+  }
+ }
 }

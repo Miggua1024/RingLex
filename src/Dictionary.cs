@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace Ring
 {
@@ -10,21 +12,68 @@ namespace Ring
         public string Word, Phonetic, Meaning;
     }
 
+    internal static class Terms
+    {
+        public static string Reverse(string query)
+        {
+            string key = query.Trim(' ', '。', '，', '、', '“', '”');
+            return Regex.IsMatch(key, @"^[一-鿿]{1,16}$") ? Lexicon.Reverse(key) : null;
+        }
+
+        // Try phrases containing the selection, longest first, without crossing punctuation.
+        public static string InContext(string text, int start, int length)
+        {
+            string selection = text.Substring(start, length).Trim();
+            if (selection.Length == 0 || selection.Length > 128) return null;
+            start = text.IndexOf(selection, start, StringComparison.Ordinal);
+            int left = start, right = start + selection.Length;
+            for (int i = 0; i < 4; i++)
+            {
+                var match = Regex.Match(text.Substring(0, left), @"\b[A-Za-z'-]+[ \t]+$");
+                if (!match.Success) break;
+                left = match.Index;
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                var match = Regex.Match(text.Substring(right), @"^[ \t]+[A-Za-z'-]+\b");
+                if (!match.Success) break;
+                right += match.Length;
+            }
+            string best = selection;
+            var words = Regex.Matches(text.Substring(left, right - left), @"[A-Za-z'-]+");
+            for (int i = 0; i < words.Count && left + words[i].Index <= start; ++i)
+            for (int j = Math.Min(i + 4, words.Count - 1); j > i; --j)
+            {
+                int end = words[j].Index + words[j].Length;
+                if (left + end < start + selection.Length) break;
+                string phrase = Regex.Replace(text.Substring(left + words[i].Index, end - words[i].Index), @"\s+", " ");
+                if (phrase.Length > best.Length && Lexicon.Lookup(phrase) != null) best = phrase;
+            }
+            return best;
+        }
+    }
+
     // Only the sparse directory lives in memory; one compressed page per search.
     internal static class Lexicon
     {
         private const int Magic = 0x3144584C; // LXD1
         private static readonly string PathName = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "words.bin");
-        private static readonly Lazy<Directory> cache = new Lazy<Directory>(Load);
+        private static readonly string SoundPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sounds.bin");
+        private static readonly Lazy<Directory> cache = new Lazy<Directory>(() => Load(PathName));
+        private static readonly Lazy<Directory> sounds = new Lazy<Directory>(() => Load(SoundPath));
+        private static readonly string ReversePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "reverse.bin");
+        private static readonly Lazy<Directory> reverse = new Lazy<Directory>(() => Load(ReversePath));
+        private static readonly string VariantPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "variants.bin");
+        private static readonly Lazy<Directory> variants = new Lazy<Directory>(() => Load(VariantPath));
         private class Directory
         {
             internal string[] Keys;
             internal int[] Offsets;
         }
 
-        private static Directory Load()
+        private static Directory Load(string path)
         {
-            using (var input = new BinaryReader(File.OpenRead(PathName)))
+            using (var input = new BinaryReader(File.OpenRead(path)))
             {
                 if (input.ReadInt32() != Magic) throw new InvalidDataException();
                 int index = input.ReadInt32();
@@ -63,6 +112,48 @@ namespace Ring
                     if (line.StartsWith(needle, StringComparison.Ordinal)) return line.Substring(needle.Length);
             }
             return null;
+        }
+
+        internal static string[] Pronunciations(string word)
+        {
+            try
+            {
+                var dir = sounds.Value;
+                using (var file = File.OpenRead(SoundPath))
+                {
+                    var value = Find(word.ToLowerInvariant(), file, dir);
+                    if (value != null)
+                    {
+                        var fields = value.Split('\t');
+                        // Ordinary UK/US IPA and clips, followed by optional US/UK IPA and UK clip triples.
+                        if (fields.Length >= 4 && (fields.Length - 4) % 3 == 0) return fields;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                if (!(e is IOException || e is InvalidDataException || e is UnauthorizedAccessException ||
+                      e is ArgumentException || e is FormatException || e is IndexOutOfRangeException)) throw;
+            }
+            return new[] {"", "", "", ""};
+        }
+
+        internal static string Reverse(string key) { return Extra(key, ReversePath, reverse); }
+        internal static string Variants(string word) { return Extra(word.ToLowerInvariant(), VariantPath, variants); }
+
+        private static string Extra(string key, string path, Lazy<Directory> index)
+        {
+            try
+            {
+                var dir = index.Value;
+                using (var file = File.OpenRead(path)) return Find(key, file, dir);
+            }
+            catch (Exception e)
+            {
+                if (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException ||
+                    e is FormatException || e is ArgumentException || e is IndexOutOfRangeException) return null;
+                throw;
+            }
         }
 
         public static Entry Lookup(string word)

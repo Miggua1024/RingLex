@@ -69,7 +69,7 @@ namespace Ring {
     }
    };
   }
-  public static void Write(Graphics g,string text,Font font,RectangleF rect,Color ink,StringAlignment align){
+  public static void Write(Graphics g,string text,Font font,RectangleF rect,Color ink,StringAlignment align,string emphasis=null){
    if(string.IsNullOrEmpty(text)||rect.Width<1||rect.Height<1)return;
    g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
    using(var brush=new SolidBrush(ink))
@@ -81,7 +81,20 @@ namespace Ring {
        using(var im=new Bitmap(w*3,h*3,PixelFormat.Format32bppPArgb))
        using(var glyph=Graphics.FromImage(im)){
         glyph.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        glyph.DrawString(text,F(font.Size*3/Scale,font.Bold,font.Name),brush,new RectangleF(0,0,w*3,h*3),fmt);
+        var large=F(font.Size*3/Scale,font.Bold,font.Name);
+        var area=new RectangleF(0,0,w*3,h*3);
+        glyph.DrawString(text,large,brush,area,fmt);
+        if(!String.IsNullOrEmpty(emphasis)){
+         var match=System.Text.RegularExpressions.Regex.Match(text,@"\b"+System.Text.RegularExpressions.Regex.Escape(emphasis)+@"\b",
+           System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+         if(match.Success){
+          fmt.SetMeasurableCharacterRanges(new[]{new CharacterRange(match.Index,match.Length)});
+          using(var region=glyph.MeasureCharacterRanges(text,large,area,fmt)[0])
+          using(var highlight=new SolidBrush(Gold)){
+           glyph.SetClip(region,CombineMode.Replace);glyph.DrawString(text,large,highlight,area,fmt);
+          }
+         }
+        }
         var original=g.Save();g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.HighQuality;
         g.DrawImage(im,rect);g.Restore(original);
        }
@@ -90,15 +103,16 @@ namespace Ring {
   }
  }
  internal sealed class Ink:Label {
+  public string Emphasis;
   public Ink(){DoubleBuffered=true;}
   protected override void OnPaint(PaintEventArgs e){
     if(Text.IndexOf('\n')>=0){
      var lines=Text.Split('\n');int h=Font.Height+Pal.D(2),y=(Height-h*lines.Length)/2;
-     foreach(var l in lines){Pal.Write(e.Graphics,l,Font,new Rectangle(1,y,Width-2,h),ForeColor,StringAlignment.Near);y+=h;}
+     foreach(var l in lines){Pal.Write(e.Graphics,l,Font,new Rectangle(1,y,Width-2,h),ForeColor,StringAlignment.Near,Emphasis);y+=h;}
      return;
     }
     var r=ClientRectangle;r.Inflate(-1,0);
-    Pal.Write(e.Graphics,Text,Font,r,ForeColor,TextAlign==ContentAlignment.MiddleRight?StringAlignment.Far:TextAlign==ContentAlignment.MiddleCenter?StringAlignment.Center:StringAlignment.Near);
+    Pal.Write(e.Graphics,Text,Font,r,ForeColor,TextAlign==ContentAlignment.MiddleRight?StringAlignment.Far:TextAlign==ContentAlignment.MiddleCenter?StringAlignment.Center:StringAlignment.Near,Emphasis);
   }
  }
  internal class BasePanel:Panel{public BasePanel(){DoubleBuffered=true;}}
@@ -126,6 +140,38 @@ namespace Ring {
    if(banner!=null)banner.PaintSlice(g,Bounds);
    else using(var bg=new SolidBrush(Parent==null?Pal.Base:Parent.BackColor))g.FillRectangle(bg,ClientRectangle);
    g.CompositingMode=CompositingMode.SourceOver;
+   if(Style==9){
+     if(Text.Length<3)return;
+     if(Enabled&&hover)Pal.Tile(g,ClientRectangle,Pal.Card,Color.Transparent,5);
+     Pal.Write(g,Text.Substring(0,1),Pal.F(12),new Rectangle(0,0,Pal.D(23),Height),Pal.Green,StringAlignment.Center);
+     var ipa=Text.Substring(3);
+     var ipaFont=Pal.F(15,false,"Segoe UI");
+     int size=Math.Min(Width-Pal.D(56),(int)Math.Ceiling(g.MeasureString(ipa,ipaFont).Width)+Pal.D(3));
+     if(ipa.Length>0)Pal.Write(g,ipa,ipaFont,new Rectangle(Pal.D(27),0,size,Height),
+       Enabled&&hover?Pal.Light:Pal.Dim,StringAlignment.Near);
+     if(Enabled)Pal.Write(g,"\uE767",Pal.F(15,false,"Segoe MDL2 Assets"),
+       new Rectangle(Pal.D(27)+size,0,Pal.D(24),Height),hover?Pal.Amber:Pal.Gold,StringAlignment.Center);
+     return;
+   }
+   if(Style==7||Style==8){
+     if(hover)Pal.Tile(g,ClientRectangle,Pal.Raised,Color.Transparent,5);
+     g.SmoothingMode=SmoothingMode.AntiAlias;
+     using(var pen=new Pen(hover?Pal.Amber:Pal.Gold,1.25f)){
+       var state=g.Save();
+       g.ScaleTransform(Pal.Scale,Pal.Scale);
+       if(Style==8){
+        g.DrawLines(pen,new[]{new Point(8,12),new Point(25,12),new Point(21,8)});
+        g.DrawLines(pen,new[]{new Point(26,18),new Point(9,18),new Point(13,22)});
+       }else{
+        float x=Text.Contains("自动)")?74:Text.Length==2?39:64;
+        g.DrawLines(pen,new[]{new PointF(x,13),new PointF(x+4,17),new PointF(x+8,13)});
+       }
+       g.Restore(state);
+     }
+     if(Style==7)Pal.Write(g,Text,Font,new Rectangle(Pal.D(6),0,Width-Pal.D(12),Height),
+      hover?Pal.Amber:Pal.Light,StringAlignment.Near);
+     return;
+   }
    if(Style==2||Style==1){
      g.SmoothingMode=SmoothingMode.AntiAlias;
      using(var path=Pal.Round(new Rectangle(0,0,Width-1,Height-1),5))
@@ -174,9 +220,9 @@ namespace Ring {
     if(Text=="\uE91B"||Text=="\uECCA"){Inlay.Icon(g,rect,Text=="\uECCA",Text=="\uECCA"?Pal.Gold:ink);return;}
     if(Picked)ink=Pal.Amber;
    }
-   var mark=Text=="美音"||Text=="英音"?"\uE767":Text=="慢速"?"\uE916":Text=="框选截图"?"\uE722":"";
+   var mark=Text=="美音"||Text=="英音"?"\uE767":Text=="慢速"?"\uE916":Text=="截图"?"\uE722":"";
    if(mark!=""){
-     int start=Pal.D(Text=="框选截图"?17:7);
+     int start=Pal.D(2);
      Pal.Write(g,mark,Pal.F(13,false,"Segoe MDL2 Assets"),new RectangleF(start,0,Pal.D(16),Height),Pal.Gold,StringAlignment.Center);
      rect.X+=Pal.D(17);rect.Width-=Pal.D(17);
    }
@@ -305,10 +351,10 @@ namespace Ring {
      using(var br=new SolidBrush(Pal.Base))g.FillRectangle(br,0,Height-1,Width,1);
      Inlay.Crest(g,Width,Height);
      using(var mark=Pal.ImageResource("letter.png")){
-       g.DrawImage(mark,new Rectangle(Pal.D(19),Pal.D(10),Pal.D(104),Pal.D(44)));
+       g.DrawImage(mark,new Rectangle(Pal.D(16),Pal.D(8),Pal.D(96),Pal.D(41)));
      }
-     using(var p=new Pen(Color.FromArgb(145,205,168,112),Math.Max(1,Pal.Scale*.75f)))g.DrawLine(p,Pal.D(135),Pal.D(18),Pal.D(135),Pal.D(33));
-     Pal.Write(g,"戒 语",Pal.F(15),new Rectangle(Pal.D(146),Pal.D(11),Pal.D(64),Pal.D(28)),Pal.Light,StringAlignment.Near);
+     using(var p=new Pen(Color.FromArgb(145,205,168,112),Math.Max(1,Pal.Scale*.75f)))g.DrawLine(p,Pal.D(122),Pal.D(17),Pal.D(122),Pal.D(32));
+     Pal.Write(g,"戒 语",Pal.F(14),new Rectangle(Pal.D(131),Pal.D(10),Pal.D(52),Pal.D(28)),Pal.Light,StringAlignment.Near);
     }
    }
    output.DrawImage(cache,new Rectangle(Point.Empty,section.Size),section,GraphicsUnit.Pixel);

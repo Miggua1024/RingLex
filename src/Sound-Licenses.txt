@@ -1,0 +1,86 @@
+RingLex · 音标与词条索引 / Pronunciation and entry data
+
+sounds.bin is a modified, compressed index of accent-tagged IPA and audio
+references from English Wiktionary contributors, via Jake Anto's Wiktionary
+Structured (2026-07-06 dump, parsed with Wiktextract). Selected entries,
+filtered filenames, paired regional IPA from the same entry and merged
+fallback transcriptions by RingLex.
+Distributed under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+See https://en.wiktionary.org/wiki/<word> and each entry's history for contributors.
+Source: https://huggingface.co/datasets/jake-anto/wiktionary/tree/4952b37aa5e8259eccd4b06a60c45a4d316efcaa/sounds/part%3Den
+reverse.bin is an adaptation of English Wiktionary by RingLex, licensed under
+CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/ . English
+Wiktionary contributors via Jake Anto's Wiktionary Structured, same revision
+as above, translations table.
+https://huggingface.co/datasets/jake-anto/wiktionary/tree/4952b37aa5e8259eccd4b06a60c45a4d316efcaa
+Modifications include selection, Mandarin reverse lookup and compression.
+variants.bin contains alternate IPA transcriptions from the same English
+Wiktionary revision (entries and sounds), also under CC BY-SA 4.0, and
+ipa-dict as credited below.
+Per-word author history: https://en.wiktionary.org/w/index.php?title=<word>&action=history
+
+US fallback: open-dict-data/ipa-dict en_US (dohliam, cmudict-ipa by lingz,
+syllabify by kylebgorman, CMUdict). First transcription in sounds.bin, variants in variants.bin.
+https://github.com/open-dict-data/ipa-dict/blob/972cd67dd5f96bc5660e28070cde26e3928abcd7/data/en_US.txt
+The data licenses do not change the MIT license of the application code.
+
+The MIT License (MIT)
+
+Copyright (c) 2016 dohliam
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+This work was supported in part by funding from the Defense Advanced
+Research Projects Agency, the Office of Naval Research and the National
+Science Foundation of the United States of America, and by member
+companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+ONLINE AUDIO / 在线录音
+Optional Wikimedia Commons audio is fetched on demand. See the source
+file page for credits and licensing conditions.
+https://commons.wikimedia.org/wiki/File:<filename>

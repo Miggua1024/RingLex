@@ -185,7 +185,7 @@ internal static class BuildLexicon
 
     static string extra = @"
 a|ə|art. 一（个）；某一；每一
-the|ðə|art. 这、那（特指）；元音前常读作 /ði/
+the|ðə|art. 这、那（特指）
 I|aɪ|pron. 我
 hello|həˈləʊ|int. 你好；喂；嗨
 apple|ˈæpəl|n. 苹果；苹果树
@@ -206,9 +206,9 @@ pronunciation|prəˌnʌnsiˈeɪʃən|n. 发音；读音
 English|ˈɪŋɡlɪʃ|n. 英语\nadj. 英语的；英格兰的
 dictionary|ˈdɪkʃənəri|n. 词典；字典
 test|test|n. 测验；试验；检验\nv. 测试；检测
-lead|liːd|v. 带领；引导；导致\nn. 领先地位；线索；/led/ 铅
-use|juːs|n. 使用；用途\nv. /juːz/ 使用；利用
-read|riːd|v. 阅读；解读（过去式、过去分词读 /red/）
+lead|liːd|v. 带领；引导；导致\nn. 领先地位；线索；铅
+use|juːs|n. 使用；用途\nv. 使用；利用
+read|riːd|v. 阅读；解读
 study|ˈstʌdi|n. 研究；学习；书房\nv. 研究；学习；仔细观察|studies
 children|ˈtʃɪldrən|n. 儿童；孩子们（child 的复数）
 women|ˈwɪmɪn|n. 女性；妇女（woman 的复数）
@@ -219,7 +219,7 @@ evaluation|ɪˌvæljuˈeɪʃən|n. 评估；评价；求值
 representation|ˌreprɪzenˈteɪʃən|n. 表示；表征；描述；代表
 representation learning||表征学习
 introduction|ˌɪntrəˈdʌkʃən|n. 引言；介绍；引入
-abstract|ˈæbstrækt|n. 摘要\nadj. 抽象的\nv. /æbˈstrækt/ 提取；概括
+abstract|ˈæbstrækt|n. 摘要\nadj. 抽象的\nv. 提取；概括
 conclusion|kənˈkluːʒən|n. 结论；结束
 equation|ɪˈkweɪʒən|n. 方程；等式
 derive|dɪˈraɪv|v. 推导出；获得；源于
@@ -291,10 +291,10 @@ distribution|ˌdɪstrɪˈbjuːʃən|n. 分布；分配；分发
 normalization|ˌnɔːməlaɪˈzeɪʃən|n. 归一化；规范化；正常化|normalisation
 optimization|ˌɒptɪmaɪˈzeɪʃən|n. 优化；最优化|optimisation
 inference|ˈɪnfərəns|n. 推断；推理；推论
-estimate|ˈestɪmət|n. 估计；估计值\nv. /ˈestɪmeɪt/ 估算；评价
-present|ˈprezənt|adj. 当前的；在场的\nn. 现在；礼物\nv. /prɪˈzent/ 提出；呈现；展示
-record|ˈrekɔːd|n. 记录；纪录；唱片\nv. /rɪˈkɔːd/ 记录；录音
-object|ˈɒbdʒɪkt|n. 物体；对象；目标\nv. /əbˈdʒekt/ 反对
+estimate|ˈestɪmət|n. 估计；估计值\nv. 估算；评价
+present|ˈprezənt|adj. 当前的；在场的\nn. 现在；礼物\nv. 提出；呈现；展示
+record|ˈrekɔːd|n. 记录；纪录；唱片\nv. 记录；录音
+object|ˈɒbdʒɪkt|n. 物体；对象；目标\nv. 反对
 significant|sɪɡˈnɪfɪkənt|adj. 显著的；重要的；有意义的
 significance|sɪɡˈnɪfɪkəns|n. 显著性；重要性；意义
 empirical|ɪmˈpɪrɪkəl|adj. 实证的；基于观察或经验的
@@ -382,5 +382,6 @@ according to||根据；按照
 with respect to||关于；相对于
 due to||由于；因为
 prior to||在……之前
+bass|bæs|n. 低音；男低音；贝斯；鲈鱼；椴树\nadj. 低音的
 ";
 }

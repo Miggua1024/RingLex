@@ -30,8 +30,8 @@ namespace Ring {
    using(var faint=new Pen(Color.FromArgb(148,Brass),.65f)){
     for(int side=0;side<2;side++){
      g.ScaleTransform(-1,1);
-     using(var beam=new LinearGradientBrush(new Point(43,0),new Point(232,0),Brass,Color.FromArgb(20,Brass)))
-     using(var line=new Pen(beam,.8f))g.DrawLine(line,44,0,230,0);
+     using(var beam=new LinearGradientBrush(new Point(43,0),new Point(192,0),Brass,Color.FromArgb(20,Brass)))
+     using(var line=new Pen(beam,.8f))g.DrawLine(line,44,0,192,0);
      g.DrawBezier(p,8,0,21,-9,31,0,50,0);
      g.DrawBezier(p,8,0,24,9,33,0,50,0);
      g.DrawBezier(faint,13,0,40,0,39,-7,69,0);
@@ -83,14 +83,14 @@ namespace Ring {
   protected override void OnPaint(PaintEventArgs e){
    base.OnPaint(e);if(KeysText==null)return;
    var g=e.Graphics;
-   string[] labels={"选中后翻译","截图翻译","快速输入",Drag?"拖选翻译":"收起窗口"};
+   string[] labels={"划词翻译","截图翻译","快速输入",Drag?"拖选翻译":"收起窗口"};
    for(int i=0;i<4;i++){
-    int x=Pal.D(i%2==0?3:244),y=Pal.D(i/2*38+8);
+    int x=i%2==0?Pal.D(3):Width/2+Pal.D(14),y=Pal.D(i/2*38+8);
     string k=i<3?KeysText[i]:Drag?"Alt":"Esc";
-    var rec=new Rectangle(x,y,Pal.D(k.Length>8?103:73),Pal.D(25));
+    var rec=new Rectangle(x,y,Pal.D(k.Length>8?100:78),Pal.D(25));
     Pal.Tile(g,rec,Pal.Card,Pal.Line,4);
-    Pal.Write(g,k.Replace("+"," + "),Pal.F(k.Length>8?11:13,false,"Segoe UI Semibold"),rec,Pal.Gold,StringAlignment.Center);
-    Pal.Write(g,labels[i],Pal.F(13),new Rectangle(rec.Right+Pal.D(10),y,Pal.D(97),rec.Height),Pal.Light,StringAlignment.Near);
+    Pal.Write(g,k.Length>8?k:k.Replace("+"," + "),Pal.F(k.Length>8?11:13,false,"Segoe UI Semibold"),rec,Pal.Gold,StringAlignment.Center);
+    Pal.Write(g,labels[i],Pal.F(13),new Rectangle(rec.Right+Pal.D(12),y,Pal.D(66),rec.Height),Pal.Light,StringAlignment.Near);
    }
   }
  }

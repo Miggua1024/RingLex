@@ -22,7 +22,7 @@ namespace Ring {
   public Pendant(Action expand,Action save){
    open=expand;record=save;TopMost=true;ShowInTaskbar=false;AutoScaleMode=AutoScaleMode.None;
    FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;
-   Text="戒语 · 悬浮魔戒";AccessibleName="单击展开，拖动移位，右键菜单";Cursor=Cursors.Hand;
+   Text="戒语 · 悬浮图标";AccessibleName="单击展开，拖动调整位置，右键打开菜单";Cursor=Cursors.Hand;
   }
   protected override bool ShowWithoutActivation{get{return true;}}
   protected override CreateParams CreateParams{
@@ -131,7 +131,7 @@ namespace Ring {
    if(ring==null){
     ring=new Pendant(()=>{
       var p=ring.Center;ShowHere(true,p);transient=false;
-      if(!compact){input.Focus();input.SelectAll();}else playUS.Focus();
+      if(!compact){input.Focus();input.SelectAll();}else ReplayButton().Focus();
      },()=>{look.Placed=true;look.X=ring.Center.X;look.Y=ring.Center.Y;SaveLook();});
     ring.ContextMenuStrip=menu;
    }

@@ -1,6 +1,6 @@
-# 戒语 / RingLex 1.1
+# 戒语 / RingLex 1.2
 
-悬浮魔戒采用 UpdateLayeredWindow，静置时没有动画定时器。--ring 参数可直接进入悬浮模式。LiveTest 检查戒心点穿、移位、记忆、收放与截图取消。程序使用 PerMonitorV2 物理坐标。标题以外的主要文字采用无衬线字体。小字号标签用三倍采样绘制。所有按钮先重绘整个底面，再叠加状态与文字，避免透明控件残影。
+悬浮图标采用 UpdateLayeredWindow，静置时没有动画定时器。--ring 参数可直接进入悬浮模式。LiveTest 检查戒心点穿、移位、记忆、收放与截图取消。程序使用 PerMonitorV2 物理坐标。标题以外的主要文字采用无衬线字体。小字号标签用三倍采样绘制。所有按钮先重绘整个底面，再叠加状态与文字，避免透明控件残影。
 
 另有显式前台测试开关 -LiveTest -ForegroundTest，会在自己的样例窗口上尝试取得焦点（仅在鼠标静止并且测试窗口位于目标点上时点击），然后用系统输入事件测试 Alt+W。测试时请暂停其他桌面操作。
 
@@ -10,16 +10,28 @@ Review 使用隔离的测试目录和仅在 REVIEW 编译时存在的模拟网�
 
 ## 编译
 
-在解压后的源码目录中运行 PowerShell 脚本 `./build.ps1`，使用系统 64 位 .NET Framework 编译器和系统 WinMetadata，无 NuGet、浏览器或后台服务。生成的 RingLex.exe 和 words.bin 放在一起即可运行。分发请在仓库根目录通过 ./package.ps1 打包，完整附上许可和使用说明。普通启动显示输入窗口，传入 --tray 可仅启动托盘。编译前退出当前目录运行的程序，避免文件占用。
+在解压后的源码目录中运行 PowerShell 脚本 `./build.ps1`，使用系统 64 位 .NET Framework 编译器和系统 WinMetadata，无需 NuGet、内嵌浏览器或后台服务。生成的 RingLex.exe、words.bin、reverse.bin、sounds.bin 与 variants.bin 需放在同一目录。分发请在仓库根目录通过 ./package.ps1 打包，完整附上许可和使用说明。普通启动显示输入窗口，传入 --tray 可仅启动托盘。编译前退出当前目录运行的程序，避免文件占用。
+
+## 可选韦氏词典
+
+Webster.cs 使用 .NET Framework 自带的 HTTP 和 JSON 支持，随程序嵌入官方标识 mw-dark.png。应用不附带密钥。设置中填写 Learner’s Dictionary 的个人密钥即可使用，密钥通过 Windows DPAPI 存储。构建和回归测试均不需要向韦氏发送请求。通过 `./build.ps1 -DirectionTest` 可用本地构造的响应验证同词性异读、空密钥、离线模式、地址限制、取消和页面切换。
+
+## 词典数据
+
+words.bin 保存英汉词条、基础音标与词形跳转，reverse.bin 用于中译英。sounds.bin 提供英美音标和可选录音标识，variants.bin 仅包含「更多读音」所需的音标变体。常规构建直接使用这四个文件。若要重建 reverse.bin，请从 NOTICE.md 所列版本下载 translations/part=en/data_0.parquet。使用 Python 3.11+ 和 DuckDB，在仓库根目录运行 `python tools/build_reverse.py data_0.parquet src/reverse.bin`。脚本验证输入文件的 SHA-256，并用 words.bin 排序候选词。
+
+多音词的分组仅来自韦氏当前查询结果。构建 sounds.bin 时，`tools/build_sounds.py` 从同一维基词典词条提取英美音标的对应关系。程序按韦氏返回的美音匹配英音，无法唯一匹配时保留空位。详情页保留词性及对应释义。缺少匹配录音时尝试按对应音标使用系统语音。韦氏词条和录音均不随程序分发。
 
 ## 可选测试
+
+- `./build.ps1 -DirectionTest` 使用模拟响应检查自动识别、手动方向、缓存隔离、切换取消、语境请求、中英文释义、词条详情页和离线词典，并检查多音词、重复点击、录音缺失和快速切词。无需联网。`-Check` 也会运行这些测试。
 
 - `./build.ps1 -SelectionTest` 在隔离的 RichTextBox 窗口上回放鼠标钩子事件，模拟按键与前台窗口状态，使用 Windows UI 自动化读取样例。覆盖首次划词、延迟选区、连续选择、焦点变化、密码框保护和返回主页。不会注入系统输入事件。
 
 - `./build.ps1 -LiveTest -DefaultKeys` 真实双屏取图测试。运行前退出其他戒语实例。临时样例窗口会在每个显示器显示英语单词和短句。测试程序仅在自己的样例窗口处于前台时注入按键，前台不可用时改为分发热键消息，并在日志标注。每轮均用窗口消息模拟拖选，截图不保存，只保存样例词卡。测试版限制翻译请求为指定测试句子。去掉 -DefaultKeys 可用 Alt+F7、Alt+F8 和 Alt+F9 测试。
 - Review 的重绘测试会从不同底色开始，反复模拟鼠标移入和移出，逐像素核查按钮的最终状态。运行 `./Review.exe --hd` 可输出双倍缩放的预览图。
 
-- `./build.ps1 -Check` 构建单独的 Review.exe，渲染界面图片、验证音频解码、加密存储、用量限制、分词、模拟截图和 OCR。会临时注册三组快捷键并测试 Alt 拖选钩子的注册，向 MyMemory、有道发出固定测试内容。使用系统临时目录下单独的 RingTest-* 子目录，不读取用户档案。
+- `./build.ps1 -Check` 构建单独的 Review.exe，渲染界面图片、验证加密存储、用量限制、分词、模拟截图和 OCR。会临时注册三组快捷键并测试 Alt 拖选钩子的注册，仅向默认翻译服务发出固定测试内容。使用系统临时目录下单独的 RingTest-* 子目录，不读取用户档案。
 - `./build.ps1 -TrayTest` 运行短时托盘测试，先退出已有的戒语实例。测试发布配置相同的源码并用模拟消息唤起输入窗口。十秒样本会受桌面活动和系统调度影响。
 - 辅助测试源码 nettest.cs、nettest_local.cs、nettest_select.cs 和 dictcheck.cs 不属于应用主编译单元。其中 nettest_local.cs 在本机回环地址模拟兼容 API，独立使用时与 Providers.cs 和包含测试 Config 的 nettest.cs 一并编译，指定入口 Ring.LocalTests。nettest_select.cs 与 Selection.cs 一并编译并引用 UIAutomationClient、UIAutomationTypes 和 WindowsBase。
 

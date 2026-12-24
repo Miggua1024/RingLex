@@ -1,13 +1,13 @@
-param([switch]$Check,[switch]$SelectionTest,[switch]$TrayTest,[switch]$LiveTest,[switch]$DefaultKeys,[switch]$ForegroundTest)
+param([switch]$Check,[switch]$DirectionTest,[switch]$SelectionTest,[switch]$TrayTest,[switch]$LiveTest,[switch]$DefaultKeys,[switch]$ForegroundTest)
 $ErrorActionPreference="Stop"
 Push-Location -LiteralPath $PSScriptRoot
 try {
     $fx = Join-Path $env:SystemRoot "Microsoft.NET\Framework64\v4.0.30319"
     $wm = Join-Path $env:SystemRoot "System32\WinMetadata"
     $flags = @('/nologo','/optimize+','/platform:x64','/codepage:65001','/win32icon:signet.ico','/win32manifest:app.manifest','/resource:ashland.jpg,ashland.jpg','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.Runtime.dll','/r:System.Runtime.WindowsRuntime.dll','/r:System.Runtime.InteropServices.WindowsRuntime.dll',"/r:$fx\WPF\UIAutomationClient.dll","/r:$fx\WPF\UIAutomationTypes.dll","/r:$fx\WPF\WindowsBase.dll","/r:$fx\WPF\System.Speech.dll")
-    $flags += '/resource:letter-7-0.png,letter.png','/resource:valley.jpg,valley.jpg','/resource:library.jpg,library.jpg','/resource:signet-256.png,signet.png'
+    $flags += '/resource:letter-7-0.png,letter.png','/resource:valley.jpg,valley.jpg','/resource:library.jpg,library.jpg','/resource:signet-256.png,signet.png','/resource:mw-dark.png,mw.png'
     foreach ($m in 'Graphics','Storage','Globalization','Foundation','Media') { $flags += "/r:$wm\Windows.$m.winmd" }
-    $sources = 'Core.cs','Dictionary.cs','Layout.cs','Theme.cs','Inlay.cs','Pendant.cs','Options.cs','Reader.cs','Desktop.cs','Ocr.cs','Providers.cs','Selection.cs'
+    $sources = 'Core.cs','Dictionary.cs','Layout.cs','Theme.cs','Inlay.cs','Pendant.cs','Options.cs','Reader.cs','Desktop.cs','Ocr.cs','Providers.cs','Selection.cs','Webster.cs'
     & "$fx\csc.exe" @flags /target:winexe /out:RingLex.exe @sources
     if ($LASTEXITCODE -ne 0) { throw "Build failed." }
     if ($SelectionTest) {
@@ -28,10 +28,14 @@ try {
       & .\TrayTest.exe
       if ($LASTEXITCODE -ne 0) { throw "Tray test failed." }
     }
-    if ($Check) {
+    if ($Check -or $DirectionTest) {
       & "$fx\csc.exe" @flags /define:REVIEW /target:exe /out:Review.exe /main:Ring.Review @sources Review.cs
       if ($LASTEXITCODE -ne 0) { throw "Verification build failed." }
-      & .\Review.exe
-      if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+      & .\Review.exe --directions
+      if ($LASTEXITCODE -ne 0) { throw "Direction tests failed." }
+      if ($Check) {
+        & .\Review.exe
+        if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+      }
     }
 } finally { Pop-Location }

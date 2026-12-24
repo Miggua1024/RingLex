@@ -41,7 +41,7 @@ namespace Ring {
   static void Test(bool pass,string n){Console.WriteLine(n+" "+pass);if(!pass)throw new Exception(n);}
   internal async void Live(){
    try{
-    opt.Active="Offline";opt.AutoRead=false;opt.UseAudio=false;opt.Gesture=false;
+    opt.Active="Offline";opt.AutoRead=false;opt.Gesture=false;
     if(!Environment.GetCommandLineArgs().Contains("--default"))opt.Keys=new[]{"Alt+F7","Alt+F8","Alt+F9"};
     Start(true);EnsureUI();Test(failed=="","keys "+string.Join(" ",opt.Keys));
     Opacity=0.01;
@@ -130,9 +130,9 @@ namespace Ring {
            Console.WriteLine("physical keyboard path events="+SendInput(4,keys,40));
          }else{Console.WriteLine("test foreground not available, dispatch only");Native.PostMessage(Handle,0x312,new IntPtr(102),IntPtr.Zero);}
        }else if(cancel)Native.PostMessage(Handle,0x312,new IntPtr(102),IntPtr.Zero);
-       else{var button=body.Controls.OfType<Leaf>().First(b=>b.Text=="框选截图");button.PerformClick();}
+       else{var button=body.Controls.OfType<Leaf>().First(b=>b.AccessibleName=="截图翻译");button.PerformClick();}
        await Task.Delay(180);
-       for(int k=0;k<200&&(dialog||timer.Enabled||submit!=null&&submit.Text=="取 消");k++)await Task.Delay(75);
+       for(int k=0;k<200&&(dialog||timer.Enabled||translating);k++)await Task.Delay(75);
        timer.Dispose();
        Test(checkedArea&&!dialog,"overlay completed");
        if(round==-1){Test(!Visible&&ring.Visible,"cancel restored pendant");continue;}

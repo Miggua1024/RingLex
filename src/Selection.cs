@@ -10,9 +10,9 @@ using System.Windows.Forms;
 
 namespace Ring {
     internal static class Selection {
-        const string Missing = "没有读到选中文字。请重新划词，或用截图翻译。";
-        internal const string Changed = "焦点已经改变，请重新选中文字。";
-        const string ClipboardBusy = "剪贴板正忙或包含复杂内容，请使用截图翻译。";
+        const string Missing = "未读取到所选文字，请重新划词或使用截图翻译。";
+        internal const string Changed = "窗口焦点已更改，请重新选择文字。";
+        const string ClipboardBusy = "无法读取剪贴板，请使用截图翻译。";
         const int MaxChars = 30000;
         static int probing;
         static int generation;
@@ -75,7 +75,7 @@ namespace Ring {
             GetClassName(info.focus,cls,cls.Capacity);
             if (cls.ToString().IndexOf("edit", StringComparison.OrdinalIgnoreCase) >= 0 &&
                 (GetWindowLongW(info.focus,-16) & 0x20) != 0)
-                throw new InvalidOperationException("密码输入框不支持取词。");
+                throw new InvalidOperationException("密码框不支持划词翻译。");
             return info.focus;
         }
 
@@ -174,7 +174,7 @@ namespace Ring {
             var parent=e;
             bool verified=false;
             for (int i=0; parent!=null && i<48; ++i) {
-                if(parent.Current.IsPassword)return new ProbeResult { Error="密码输入框不支持取词。" };
+                if(parent.Current.IsPassword)return new ProbeResult { Error="密码框不支持划词翻译。" };
                 if(document==null && parent.Current.ControlType==ControlType.Document)document=parent;
                 IntPtr hwnd=(IntPtr)parent.Current.NativeWindowHandle;
                 if (hwnd!=IntPtr.Zero) {
